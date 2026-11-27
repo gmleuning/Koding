@@ -268,6 +268,10 @@ export class ShadowView extends ItemView {
   private wait: number | null = null;
   private rows: HTMLElement[] = [];
   private guessed: Cue[] | null = null;
+  private context: AudioContext | null = null;
+  private buffers = new Map<string, AudioBuffer>();
+  private word: AudioBufferSourceNode | null = null;
+  private wordRequest = 0;
 
   constructor(leaf: WorkspaceLeaf, private plugin: KodingPlugin) {
     super(leaf);
@@ -295,6 +299,8 @@ export class ShadowView extends ItemView {
   }
   async onClose(): Promise<void> {
     this.halt();
+    void this.context?.close();
+    this.context = null;
   }
 
   private cues(): Cue[] {
@@ -311,10 +317,75 @@ export class ShadowView extends ItemView {
     if (this.wait) window.clearTimeout(this.wait);
     this.poll = this.wait = null;
     this.audio?.pause();
+    this.stopWord();
+  }
+
+  private stopWord(): void {
+    this.wordRequest++;
+    this.word?.stop();
+    this.word = null;
+    this.contentEl.querySelectorAll(".koding-word.is-playing").forEach((w) => w.removeClass("is-playing"));
+  }
+
+  /** Play one word, cut exactly from the full recording. */
+  private async playWord(i: number, j: number, el: HTMLElement): Promise<void> {
+    this.halt();
+    this.contentEl.querySelector(".mod-cta span:last-child")?.setText("Shadow run");
+    this.idx = i;
+    this.mark();
+    const cue = this.cues()[i]?.words?.[j];
+    if (!cue) return;
+    const request = this.wordRequest;
+    try {
+      const paths = modelPaths(this.plugin, this.base);
+      const path = this.slow ? paths.slow : paths.normal;
+      const context = (this.context ??= new AudioContext());
+      await context.resume();
+      let buffer = this.buffers.get(path);
+      if (!buffer) {
+        buffer = await context.decodeAudioData(await this.plugin.app.vault.adapter.readBinary(path));
+        this.buffers.set(path, buffer);
+      }
+      // Something else was clicked while the audio was loading.
+      if (request !== this.wordRequest) return;
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(context.destination);
+      source.onended = () => el.removeClass("is-playing");
+      el.addClass("is-playing");
+      source.start(0, cue.start, Math.max(0.05, cue.end - cue.start));
+      this.word = source;
+    } catch (e) {
+      new Notice(`The word could not be played: ${(e as Error).message}`);
+    }
+  }
+
+  private renderRows(list: HTMLElement): void {
+    list.empty();
+    this.rows = this.cues().map((c, i) => {
+      const row = list.createDiv({ cls: "koding-sentence" });
+      row.onclick = () => this.play(i);
+      if (!c.words) {
+        row.setText(c.text);
+        return row;
+      }
+      setIcon(row.createSpan({ cls: "koding-line-play", attr: { "aria-label": "Play the whole line" } }), "play");
+      c.words.forEach((w, j) => {
+        if (j) row.appendText(" ");
+        const el = row.createSpan({ cls: "koding-word", text: w.text });
+        el.onclick = (event) => {
+          event.stopPropagation();
+          void this.playWord(i, j, el);
+        };
+      });
+      return row;
+    });
+    this.mark();
   }
 
   private async build(): Promise<void> {
     this.halt();
+    this.buffers.clear();
     const el = this.contentEl;
     el.empty();
     const p = this.plugin;
@@ -346,6 +417,7 @@ export class ShadowView extends ItemView {
       speed.lastElementChild?.setText(this.slow ? "Slow" : "Normal");
       setSrc();
       runBtn.lastElementChild?.setText("Shadow run");
+      this.renderRows(list);
     }, "gauge");
     const loopBtn = button(bar, "Loop", "", () => {
       this.loop = !this.loop;
@@ -370,13 +442,9 @@ export class ShadowView extends ItemView {
     }
 
     const list = wrap.createDiv({ cls: "koding-sentences" });
-    this.rows = this.cues().map((c, i) => {
-      const row = list.createDiv({ cls: "koding-sentence", text: c.text });
-      row.onclick = () => this.play(i);
-      return row;
-    });
-    this.mark();
-    wrap.createDiv({ cls: "koding-hint", text: "Tap a sentence to hear it. A shadow run plays each sentence and leaves you room to say it." });
+    this.renderRows(list);
+    const tap = this.cues().some((c) => c.words) ? "Tap a word to hear it, or ▶ for the whole line." : "Tap a sentence to hear it.";
+    wrap.createDiv({ cls: "koding-hint", text: `${tap} A shadow run plays each sentence and leaves you room to say it.` });
   }
 
   private mark(): void {
@@ -387,6 +455,7 @@ export class ShadowView extends ItemView {
     const audio = this.audio;
     const cues = this.cues();
     if (!audio || !cues[i]) return;
+    this.stopWord();
     if (this.wait) window.clearTimeout(this.wait);
     if (this.poll) window.clearInterval(this.poll);
     this.idx = i;

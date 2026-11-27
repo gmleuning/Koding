@@ -42,6 +42,7 @@ export interface KodingSettings {
   sendOnCorrect: boolean;
   // voice
   ttsPath: string;
+  pythonPath: string;
   voice: string;
   slowRate: number;
   ttsCommand: string;
@@ -88,6 +89,7 @@ export const DEFAULT_SETTINGS: KodingSettings = {
   userAgent: "",
   sendOnCorrect: true,
   ttsPath: "edge-tts",
+  pythonPath: "",
   voice: "ko-KR-SunHiNeural",
   slowRate: -30,
   ttsCommand: "",
@@ -99,6 +101,10 @@ export const DEFAULT_SETTINGS: KodingSettings = {
   whisperArgs: "",
   inboxInterval: 60,
 };
+
+export function defaultPython(): string {
+  return process.platform === "win32" ? "python" : "python3";
+}
 
 export function lines(s: string): string[] {
   return s
@@ -323,6 +329,14 @@ export class KodingSettingTab extends PluginSettingTab {
       })
     );
     this.tester(tts, "edge-tts", () => s.ttsPath || "edge-tts", ["--version"]);
+    const py = new Setting(el).setName("Python program").setDesc("For clicking single words in the shadow player. Needs the Python that has edge-tts installed. Leave empty for the usual one.");
+    py.addText((t) =>
+      t.setPlaceholder(defaultPython()).setValue(s.pythonPath).onChange(async (v) => {
+        s.pythonPath = v.trim();
+        await p.saveSettings();
+      })
+    );
+    this.tester(py, "Python with edge-tts", () => s.pythonPath || defaultPython(), ["-c", "import edge_tts; print('edge-tts', edge_tts.__version__)"]);
     this.area(
       el,
       "Another engine (optional)",

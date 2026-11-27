@@ -97,6 +97,22 @@ const words = t.groupCues([
   { start: 3, end: 4, text: "좋아." },
 ]);
 assert.deepEqual(words.map((c) => c.text), ["귤 따러 갈래?", "좋아."]);
+const timed = (texts) => texts.map((text, i) => ({ start: i, end: i + 1, text }));
+const grouped = (texts, source) => t.groupCues(timed(texts), source).map((c) => c.text);
+// line breaks split cues that have no punctuation, for sentence and word cues
+assert.deepEqual(grouped(["산에는 꽃 피네,", "꽃이 피네"], "산에는 꽃 피네,\n\n꽃이 피네"), ["산에는 꽃 피네,", "꽃이 피네"]);
+assert.deepEqual(grouped(["꽃이", "피네", "꽃이", "피네"], "꽃이 피네\n---\n꽃이 피네"), ["꽃이 피네", "꽃이 피네"]);
+// a cue that cannot be found in the text stays with its neighbours
+assert.deepEqual(grouped(["나는", "세", "살", "그리고"], "나는 3살\n그리고"), ["나는 세 살", "그리고"]);
+// word timings keep the text's punctuation and split into sentences and lines
+const said = (...w) => w.map((text, i) => ({ start: i, end: i + 0.9, text }));
+const lined = t.timedLines(said("꽃", "피네", "정말", "좋아", "Tom", "&", "끝"), "\"꽃 피네,\"\n---\n정말. — 좋아\nTom & 끝!");
+assert.deepEqual(lined.map((c) => c.text), ["\"꽃 피네,\"", "정말.", "— 좋아", "Tom & 끝!"]);
+assert.deepEqual(lined[0].words.map((w) => w.text), ["\"꽃", "피네,\""]);
+assert.deepEqual(lined[3].words.map((w) => [w.start, w.end]), [[4, 4.9], [5, 5.9], [6, 6.9]]);
+assert.ok(lined[0].end <= lined[1].start && lined[0].end > lined[0].words[1].end);
+// one spoken unit across two written words is one clickable word
+assert.deepEqual(t.timedLines(said("3 시", "에"), "3 시 에")[0].words.map((w) => w.text), ["3 시", "에"]);
 assert.deepEqual(t.splitSentences("귤 따러 갈래? 오늘 좋아.\n같이 가자!"), ["귤 따러 갈래?", "오늘 좋아.", "같이 가자!"]);
 const est = t.estimateCues("가나. 다라마바.", 6);
 assert.equal(est.length, 2);

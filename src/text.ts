@@ -310,6 +310,8 @@ export interface Cue {
   start: number;
   end: number;
   text: string;
+  /** Word timings inside a sentence or line, when the engine gives them. */
+  words?: Cue[];
 }
 
 function stamp(s: string): number {
@@ -336,16 +338,114 @@ export function parseSubtitles(text: string): Cue[] {
 
 const SENTENCE_END = /[.!?。？！…]["'”’)\]]*$/;
 
-/** Merge word-level cues into sentences. Sentence-level cues pass through. */
-export function groupCues(cues: Cue[]): Cue[] {
+/** Letters and numbers only, so spacing and punctuation differences do not matter. */
+function bare(s: string): string {
+  return s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/** The line of `source` each cue starts on, or null where the cue cannot be found in it. */
+function cueLines(cues: Cue[], source: string): (number | null)[] {
+  const lines = source.split("\n").map(bare);
+  const all = lines.join("");
+  let pos = 0;
+  let line = 0;
+  let lineEnd = lines[0].length;
+  return cues.map((c) => {
+    const t = bare(c.text);
+    const at = t ? all.indexOf(t, pos) : -1;
+    // A match far ahead is a later repeat of the same words, not this cue.
+    if (at < 0 || at - pos > 40) return null;
+    pos = at + t.length;
+    while (at >= lineEnd && line < lines.length - 1) lineEnd += lines[++line].length;
+    return line;
+  });
+}
+
+// Time left after the last word of a sentence, so its sound is not cut off.
+const TAIL_SECONDS = 0.3;
+
+/**
+ * Sentence and line cues, each with its clickable words, from an engine's word timings.
+ * The words are taken from `source`, so they keep their punctuation.
+ */
+export function timedLines(spoken: Cue[], source: string): Cue[] {
+  const tokens = Array.from(source.matchAll(/\S+/g), (m) => ({ from: m.index!, to: m.index! + m[0].length, text: m[0], start: Infinity, end: 0, joined: false }));
+  let pos = 0;
+  let last = -1;
+  for (const w of spoken) {
+    const at = source.indexOf(w.text, pos);
+    if (at < 0 || at - pos > 40) {
+      // The engine said something that is not in the text as written: keep its sound with the word before.
+      if (last >= 0) tokens[last].end = Math.max(tokens[last].end, w.end);
+      continue;
+    }
+    pos = at + w.text.length;
+    let first = true;
+    tokens.forEach((t, i) => {
+      if (t.to <= at || t.from >= pos) return;
+      t.start = Math.min(t.start, w.start);
+      t.end = Math.max(t.end, w.end);
+      if (!first) t.joined = true;
+      first = false;
+      last = i;
+    });
+  }
+
+  // Marks that are not spoken (a dash, say) stay attached to a neighbouring word on the same line.
+  const words: Cue[] = [];
+  let held = "";
+  let prevTo = 0;
+  let lineHasWord = false;
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (source.slice(prevTo, t.from).includes("\n")) {
+      held = "";
+      lineHasWord = false;
+    }
+    prevTo = t.to;
+    const prev = lineHasWord ? words[words.length - 1] : null;
+    if (t.start === Infinity) {
+      const next = tokens[i + 1];
+      const nextOnLine = !!next && !source.slice(t.to, next.from).includes("\n");
+      if (prev && (!nextOnLine || !SENTENCE_END.test(prev.text))) prev.text += " " + t.text;
+      else held += t.text + " ";
+    } else if (prev && t.joined) {
+      prev.text += " " + t.text;
+      prev.end = Math.max(prev.end, t.end);
+    } else {
+      words.push({ start: t.start, end: t.end, text: held + t.text });
+      held = "";
+      lineHasWord = true;
+    }
+  }
+
+  const out = groupCues(words, source, true);
+  out.forEach((c, i) => (c.end = Math.min(c.end + TAIL_SECONDS, out[i + 1]?.start ?? Infinity)));
+  return out;
+}
+
+/** Merge word-level cues into sentences, never across a line break in `source`. Sentence-level cues pass through. */
+export function groupCues(cues: Cue[], source = "", keepWords = false): Cue[] {
   const out: Cue[] = [];
+  const lineOf = cueLines(cues, source);
   let cur: Cue | null = null;
-  for (const c of cues) {
-    if (!cur) cur = { ...c };
-    else {
+  let curLine: number | null = null;
+  for (let i = 0; i < cues.length; i++) {
+    const c = cues[i];
+    const line = lineOf[i];
+    if (cur && line !== null && curLine !== null && line !== curLine) {
+      out.push(cur);
+      cur = null;
+    }
+    if (!cur) {
+      cur = { ...c };
+      curLine = line;
+    } else {
       cur.end = c.end;
       cur.text += " " + c.text;
+      curLine = line ?? curLine;
     }
+    if (keepWords) (cur.words ??= []).push({ ...c });
     if (SENTENCE_END.test(c.text)) {
       out.push(cur);
       cur = null;

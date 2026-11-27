@@ -40,8 +40,8 @@ Steps can be spread over days. An unfinished note simply becomes the next button
 - **Just listen.** A low-energy mode that plays your finished notes and their models. Nothing to recall, nothing to score.
 - **AI bookmarks.** Claude, ChatGPT, Gemini, NotebookLM or any URL, opened in an Obsidian tab beside your note with logins that persist. *Send to AI* copies a ready-made prompt packet; *Take reply* pastes the answer back into the note.
 - **Tutor roles.** Editable Markdown prompts in `Tutor/`: Corrector, Noticer ("let me try first"), Seed finder, Listener, Look back, Translator, Explainer, Questions and Quiz. A shared `_Rules.md` keeps every AI reply free of streaks, homework, romanization and scoring.
-- **Model voice.** Free neural text-to-speech through [edge-tts](https://github.com/rany2/edge-tts), with sentence timings. Any other TTS engine can be plugged in with a command template.
-- **Shadow player.** Plays a sentence, pauses for you to repeat it, moves on. Loop a sentence or switch between normal and slow speed.
+- **Model voice.** Free neural text-to-speech through [edge-tts](https://github.com/rany2/edge-tts), with timings for each sentence, line and word. Any other TTS engine can be plugged in with a command template.
+- **Shadow player.** Plays a sentence, pauses for you to repeat it, moves on. Loop a sentence, switch between normal and slow speed, or click a single word to hear just that word (needs Python with edge-tts).
 - **Recorder.** Records takes into the note and converts them with ffmpeg (m4a, mp3, ogg or wav).
 - **Listener.** Runs your local [Whisper](https://github.com/openai/whisper) on your latest take and marks where what it heard differs from your text.
 - **Words and quizzes.** Tick the words you know, ask about the ones you don't, and get a short cloze quiz in [Spaced Repetition](https://github.com/st3v3nmw/obsidian-spaced-repetition) flashcard format. Take it inside Koding, one card at a time.
