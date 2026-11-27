@@ -5,7 +5,8 @@ import * as nodePath from "path";
 import type KodingPlugin from "./main";
 import { absPath, baseOf, editText, ensureFolder, run } from "./io";
 import { embedTake, nextTakeNumber, readNote } from "./core";
-import { Cue, diffWords, fill, getSection, groupCues, hangulLines, isoDate, parseSubtitles, plainText, setSection, signedPercent, stripExt, tokenize } from "./text";
+import { defaultPython } from "./settings";
+import { Cue, diffWords, fill, getSection, groupCues, hangulLines, isoDate, parseSubtitles, plainText, setSection, signedPercent, stripExt, timedLines, tokenize } from "./text";
 
 // ---------- Recorder ----------
 
@@ -150,7 +151,43 @@ export function modelPaths(plugin: KodingPlugin, base: string): { normal: string
   return { normal: `${f}/${base} model.mp3`, slow: `${f}/${base} model slow.mp3`, timings: `${f}/${base} model.json` };
 }
 
-async function speak(plugin: KodingPlugin, textFile: string, rate: number, outAbs: string): Promise<Cue[]> {
+// The edge-tts command cannot report word timings, but its Python library can.
+const WORD_SCRIPT = `
+import asyncio, json, sys
+import edge_tts
+
+async def main(text_file, voice, rate, media, out):
+    with open(text_file, encoding="utf-8") as f:
+        text = f.read()
+    words = []
+    with open(media, "wb") as audio:
+        async for c in edge_tts.Communicate(text, voice, rate=rate, boundary="WordBoundary").stream():
+            if c["type"] == "audio":
+                audio.write(c["data"])
+            elif c["type"] == "WordBoundary":
+                start = c["offset"] / 1e7
+                words.append({"start": start, "end": start + c["duration"] / 1e7, "text": c["text"]})
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(words, f)
+
+asyncio.run(main(*sys.argv[1:]))
+`;
+
+/** Speak with edge-tts through Python, returning sentence cues that carry their word timings. */
+async function speakWords(plugin: KodingPlugin, text: string, textFile: string, rate: number, outAbs: string): Promise<Cue[]> {
+  const s = plugin.settings;
+  const out = nodePath.join(os.tmpdir(), `koding-${Date.now()}-${Math.round(Math.random() * 1e6)}.json`);
+  try {
+    await run(s.pythonPath || defaultPython(), ["-c", WORD_SCRIPT, textFile, s.voice, signedPercent(rate), outAbs, out], 180000);
+    const cues = timedLines(JSON.parse(fs.readFileSync(out, "utf8")) as Cue[], text);
+    if (!cues.length || !fs.statSync(outAbs).size) throw new Error("The voice engine returned no words.");
+    return cues;
+  } finally {
+    if (fs.existsSync(out)) fs.unlinkSync(out);
+  }
+}
+
+async function speak(plugin: KodingPlugin, text: string, textFile: string, rate: number, outAbs: string): Promise<Cue[]> {
   const s = plugin.settings;
   const subs = nodePath.join(os.tmpdir(), `koding-${Date.now()}-${Math.round(Math.random() * 1e6)}.srt`);
   const vars = { voice: s.voice, rate: signedPercent(rate), text: textFile, out: outAbs, subs };
@@ -163,7 +200,7 @@ async function speak(plugin: KodingPlugin, textFile: string, rate: number, outAb
   if (!fs.existsSync(outAbs) || fs.statSync(outAbs).size === 0) throw new Error("The voice engine wrote no audio.");
   let cues: Cue[] = [];
   if (fs.existsSync(subs)) {
-    cues = groupCues(parseSubtitles(fs.readFileSync(subs, "utf8")));
+    cues = groupCues(parseSubtitles(fs.readFileSync(subs, "utf8")), text);
     fs.unlinkSync(subs);
   }
   return cues;
@@ -178,8 +215,21 @@ export async function makeModel(plugin: KodingPlugin, base: string, text: string
   const textFile = nodePath.join(os.tmpdir(), `koding-${Date.now()}.txt`);
   fs.writeFileSync(textFile, text, "utf8");
   try {
-    const normal = await speak(plugin, textFile, 0, absPath(plugin.app, paths.normal));
-    const slow = await speak(plugin, textFile, s.slowRate, absPath(plugin.app, paths.slow));
+    // Word timings need edge-tts. If Python cannot provide them, make the model without them.
+    let withWords = !s.ttsCommand.trim();
+    const make = async (rate: number, out: string): Promise<Cue[]> => {
+      if (withWords) {
+        try {
+          return await speakWords(plugin, text, textFile, rate, out);
+        } catch (e) {
+          withWords = false;
+          new Notice(`Making the model without word clicking. ${(e as Error).message}`, 10000);
+        }
+      }
+      return speak(plugin, text, textFile, rate, out);
+    };
+    const normal = await make(0, absPath(plugin.app, paths.normal));
+    const slow = await make(s.slowRate, absPath(plugin.app, paths.slow));
     const timings: ModelTimings = { text, voice: s.voice, normal, slow };
     await plugin.app.vault.adapter.write(paths.timings, JSON.stringify(timings, null, 1));
   } finally {

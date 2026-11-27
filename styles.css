@@ -235,6 +235,26 @@ button.koding-listen {
   background: var(--background-modifier-hover);
 }
 
+.koding-line-play {
+  display: inline-block;
+  vertical-align: middle;
+  padding: 0 0.6rem 0 0;
+  color: var(--text-muted);
+}
+
+.koding-word {
+  border-radius: var(--radius-s);
+  padding: 0 0.1rem;
+}
+
+.koding-word:hover {
+  background: var(--background-modifier-active-hover);
+}
+
+.koding-word.is-playing {
+  background: var(--text-highlight-bg);
+}
+
 .koding-sentence.is-current {
   border-left-color: var(--interactive-accent);
   background: var(--background-secondary);
