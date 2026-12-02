@@ -114,12 +114,12 @@ button.koding-listen {
 
 /* Step bar at the top of a voice note */
 
-.workspace-leaf-content:has(> .koding-steps) {
+.workspace-leaf-content.koding-has-steps {
   display: flex;
   flex-direction: column;
 }
 
-.workspace-leaf-content:has(> .koding-steps) > .view-content {
+.workspace-leaf-content.koding-has-steps > .view-content {
   flex: 1 1 0;
   min-height: 0;
   height: auto;
@@ -179,10 +179,10 @@ button.koding-listen {
 
 /* AI tab */
 
-.koding-ai {
+.view-content.koding-ai {
   display: flex;
   flex-direction: column;
-  padding: 0 !important;
+  padding: 0;
   overflow: hidden;
 }
 

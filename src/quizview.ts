@@ -104,7 +104,7 @@ export class QuizView extends ItemView {
 
   private reveal(): void {
     if (!this.deck[this.at]) return;
-    const input = this.contentEl.querySelector("input.koding-quiz-input") as HTMLInputElement | null;
+    const input = this.contentEl.querySelector<HTMLInputElement>("input.koding-quiz-input");
     this.typed = input?.value.trim() || "";
     this.shown = true;
     this.draw();

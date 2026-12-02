@@ -33,7 +33,7 @@ export async function processInbox(plugin: KodingPlugin): Promise<void> {
       const stat = await adapter.stat(path);
       // Drive may still be writing it
       if (!stat || Date.now() - stat.mtime < 3000) continue;
-      const body = (await adapter.read(path)).replace(/^﻿/, "");
+      const body = (await adapter.read(path)).replace(/^\uFEFF/, "");
       const date = dateFromName(baseOf(path)) || isoDate(new Date(stat.mtime));
       for (const line of body.split(/\r?\n/)) if (line.trim()) seeds.push({ date, text: `${line.trim()} (phone)` });
       handled.push(path);

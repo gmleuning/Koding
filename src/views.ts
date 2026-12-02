@@ -1,6 +1,5 @@
 import { ItemView, Notice, TFile, ViewStateResult, WorkspaceLeaf, normalizePath, setIcon } from "obsidian";
 import type KodingPlugin from "./main";
-import type { Bookmark } from "./settings";
 import { lines } from "./settings";
 import { NoteInfo, listNotes, nextAction, todaysHandful } from "./core";
 import { ModelTimings, findAudio, makeModel, modelPaths, readTimings, speakableText } from "./audio";
@@ -157,10 +156,18 @@ function chromeMajor(): string {
 /** The user agent of plain Chrome on this machine: no Obsidian or Electron marks. */
 export function chromeUserAgent(custom: string): string {
   if (custom.trim()) return custom.trim();
-  return navigator.userAgent
+  return window.navigator.userAgent
     .replace(/\s*obsidian\/\S+/i, "")
     .replace(/\s*Electron\/\S+/i, "")
     .replace(/Chrome\/\S+/, `Chrome/${chromeMajor()}.0.0.0`);
+}
+
+interface SessionLike {
+  setUserAgent(ua: string): void;
+  webRequest: { onBeforeSendHeaders(fn: (details: { requestHeaders: Record<string, string> }, cb: (r: { requestHeaders: Record<string, string> }) => void) => void): void };
+}
+interface ElectronLike {
+  remote?: { session: { fromPartition(p: string): SessionLike } };
 }
 
 let sessionReady = false;
@@ -170,9 +177,9 @@ function prepareSession(ua: string): void {
   if (sessionReady) return;
   sessionReady = true;
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const electron = require("electron");
-    const remote = electron.remote ?? require("@electron/remote");
+    const nodeRequire = (window as unknown as { require: (id: string) => ElectronLike }).require;
+    const electron = nodeRequire("electron");
+    const remote = electron.remote ?? (nodeRequire("@electron/remote") as unknown as NonNullable<ElectronLike["remote"]>);
     const ses = remote.session.fromPartition(PARTITION);
     ses.setUserAgent(ua);
     const v = chromeMajor();
@@ -239,7 +246,7 @@ export class AIView extends ItemView {
     button(bar, "Send to AI", "", () => this.plugin.sendToAI(), "send");
     button(bar, "Take reply", "", () => this.plugin.takeReply(this.name), "clipboard-paste");
 
-    const web = document.createElement("webview") as unknown as WebviewEl;
+    const web = createEl("webview" as keyof HTMLElementTagNameMap) as unknown as WebviewEl;
     web.setAttribute("partition", PARTITION);
     web.setAttribute("useragent", ua);
     web.setAttribute("allowpopups", "");

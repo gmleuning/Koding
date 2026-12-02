@@ -27,8 +27,8 @@ interface KodingState {
 const DEFAULT_STATE: KodingState = { lastShown: {}, handfulDate: "", handful: [], lastBookmark: "", lastNotePath: "", sent: null, rolesSeeded: [], cards: {} };
 
 function clipboard(): { readText(): string; writeText(t: string): void } {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  return require("electron").clipboard;
+  const nodeRequire = (window as unknown as { require: (id: string) => { clipboard: { readText(): string; writeText(t: string): void } } }).require;
+  return nodeRequire("electron").clipboard;
 }
 
 export default class KodingPlugin extends Plugin {
@@ -328,7 +328,7 @@ export default class KodingPlugin extends Plugin {
       case "translate":
       case "correct":
         await this.openNote(file!, "Draft");
-        if (this.settings.sendOnCorrect && this.defaultBookmark()) await this.sendToAI(a.step === "translate" ? "translat" : "corrector", file!);
+        if (this.settings.sendOnCorrect && this.defaultBookmark()) await this.sendToAI(a.step === "translate" ? "translat" : "corrector", file);
         break;
       case "final":
         await this.openNote(file!, "Final");
@@ -354,7 +354,7 @@ export default class KodingPlugin extends Plugin {
         await this.openNote(file!, "Checklist");
         break;
       case "quiz":
-        await this.sendToAI("quiz", file!);
+        await this.sendToAI("quiz", file);
         break;
       case "words":
         await this.openNote(file!, "Words");
@@ -609,13 +609,13 @@ ${safe}`);
   // ---------- commands ----------
 
   private addCommands(): void {
-    const cmd = (id: string, name: string, callback: () => unknown, hotkey?: { modifiers: ("Mod" | "Shift" | "Alt")[]; key: string }) =>
-      this.addCommand({ id, name, callback: () => void callback(), hotkeys: hotkey ? [hotkey] : undefined });
+    const cmd = (id: string, name: string, callback: () => unknown) =>
+      this.addCommand({ id, name, callback: () => void callback() });
 
     cmd("open-desk", "Open the Desk", () => this.openDesk());
     cmd("next-action", "Do the next action", () => this.doNextAction());
     cmd("new-note", "Start a new note", () => this.promptNewNote());
-    cmd("record", "Record a take (start / stop)", async () => this.recorder.toggle(this.recorder.recording ? null : await this.currentNote()), { modifiers: ["Mod", "Shift"], key: "R" });
+    cmd("record", "Record a take (start / stop)", async () => this.recorder.toggle(this.recorder.recording ? null : await this.currentNote()));
     cmd("make-model", "Make the model voice", async () => {
       const active = this.app.workspace.getActiveViewOfType(MarkdownView)?.file;
       if (active && !isNotePath(this, active.path)) {
