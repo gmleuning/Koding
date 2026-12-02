@@ -39,10 +39,12 @@ export class StepBars {
       if (isNote && !bar) {
         const el = createDiv({ cls: "koding-steps" });
         view.containerEl.insertBefore(el, view.contentEl);
+        view.containerEl.addClass("koding-has-steps");
         bar = { el, sig: "" };
         this.bars.set(view, bar);
       } else if (!isNote && bar) {
         bar.el.remove();
+        view.containerEl.removeClass("koding-has-steps");
         this.bars.delete(view);
         bar = undefined;
       }
@@ -51,13 +53,17 @@ export class StepBars {
     for (const [view, bar] of Array.from(this.bars)) {
       if (!live.has(view)) {
         bar.el.remove();
+        view.containerEl.removeClass("koding-has-steps");
         this.bars.delete(view);
       }
     }
   }
 
   clear(): void {
-    for (const bar of this.bars.values()) bar.el.remove();
+    for (const [view, bar] of this.bars) {
+      bar.el.remove();
+      view.containerEl.removeClass("koding-has-steps");
+    }
     this.bars.clear();
   }
 

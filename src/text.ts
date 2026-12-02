@@ -508,7 +508,7 @@ export function diffWords(finalText: string, heardText: string): DiffResult {
   const n = a.length;
   const m = b.length;
   const dp: number[][] = [];
-  for (let i = 0; i <= n; i++) dp.push(new Array(m + 1).fill(0));
+  for (let i = 0; i <= n; i++) dp.push(new Array<number>(m + 1).fill(0));
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
       dp[i][j] = norm(a[i]) === norm(b[j]) ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
@@ -565,7 +565,7 @@ export function tokenize(cmd: string): string[] {
 }
 
 export function fill(template: string, vars: Record<string, string>): string {
-  return template.replace(/\{\{?(\w+)\}?\}/g, (all, k) => (k in vars ? vars[k] : all));
+  return template.replace(/\{\{?(\w+)\}?\}/g, (all: string, k: string) => (k in vars ? vars[k] : all));
 }
 
 export function signedPercent(n: number): string {

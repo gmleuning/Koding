@@ -19,14 +19,14 @@ export function run(cmd: string, args: string[], timeoutMs = 0): Promise<RunResu
         env: { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" },
       });
     } catch (e) {
-      reject(e);
+      reject(e instanceof Error ? e : new Error(String(e)));
       return;
     }
     let stdout = "";
     let stderr = "";
-    let timer: ReturnType<typeof setTimeout> | null = null;
+    let timer: number | null = null;
     if (timeoutMs > 0) {
-      timer = setTimeout(() => {
+      timer = window.setTimeout(() => {
         child.kill();
         reject(new Error(`${nodePath.basename(cmd)} took too long and was stopped`));
       }, timeoutMs);
@@ -34,11 +34,11 @@ export function run(cmd: string, args: string[], timeoutMs = 0): Promise<RunResu
     child.stdout?.on("data", (d: Buffer) => (stdout += d.toString("utf8")));
     child.stderr?.on("data", (d: Buffer) => (stderr += d.toString("utf8")));
     child.on("error", (e: NodeJS.ErrnoException) => {
-      if (timer) clearTimeout(timer);
+      if (timer) window.clearTimeout(timer);
       reject(e.code === "ENOENT" ? new Error(`“${cmd}” was not found. Check its path in the settings.`) : e);
     });
     child.on("close", (code: number | null) => {
-      if (timer) clearTimeout(timer);
+      if (timer) window.clearTimeout(timer);
       if (code === 0) resolve({ stdout, stderr });
       else reject(new Error(`${nodePath.basename(cmd)} failed (${code}): ${stderr.trim().split("\n").slice(-3).join(" ").slice(0, 300)}`));
     });
