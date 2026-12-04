@@ -369,7 +369,7 @@ const TAIL_SECONDS = 0.3;
  * The words are taken from `source`, so they keep their punctuation.
  */
 export function timedLines(spoken: Cue[], source: string): Cue[] {
-  const tokens = Array.from(source.matchAll(/\S+/g), (m) => ({ from: m.index!, to: m.index! + m[0].length, text: m[0], start: Infinity, end: 0, joined: false }));
+  const tokens = Array.from(source.matchAll(/\S+/g), (m) => ({ from: m.index, to: m.index + m[0].length, text: m[0], start: Infinity, end: 0, joined: false }));
   let pos = 0;
   let last = -1;
   for (const w of spoken) {

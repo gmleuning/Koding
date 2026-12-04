@@ -1,4 +1,4 @@
-import { ItemView, Notice, TFile, ViewStateResult, WorkspaceLeaf, normalizePath, setIcon } from "obsidian";
+import { ItemView, Notice, Platform, TFile, ViewStateResult, WorkspaceLeaf, normalizePath, setIcon } from "obsidian";
 import type KodingPlugin from "./main";
 import { lines } from "./settings";
 import { NoteInfo, listNotes, nextAction, todaysHandful } from "./core";
@@ -153,13 +153,11 @@ function chromeMajor(): string {
   return (process.versions as Record<string, string>).chrome?.split(".")[0] || "140";
 }
 
-/** The user agent of plain Chrome on this machine: no Obsidian or Electron marks. */
+/** The user agent of plain Chrome on this kind of machine: no Obsidian or Electron marks. */
 export function chromeUserAgent(custom: string): string {
   if (custom.trim()) return custom.trim();
-  return window.navigator.userAgent
-    .replace(/\s*obsidian\/\S+/i, "")
-    .replace(/\s*Electron\/\S+/i, "")
-    .replace(/Chrome\/\S+/, `Chrome/${chromeMajor()}.0.0.0`);
+  const os = Platform.isMacOS ? "Macintosh; Intel Mac OS X 10_15_7" : Platform.isWin ? "Windows NT 10.0; Win64; x64" : "X11; Linux x86_64";
+  return `Mozilla/5.0 (${os}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeMajor()}.0.0.0 Safari/537.36`;
 }
 
 interface SessionLike {
