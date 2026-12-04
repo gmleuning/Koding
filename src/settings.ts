@@ -180,6 +180,10 @@ export class KodingSettingTab extends PluginSettingTab {
   }
 
   display(): void {
+    this.draw();
+  }
+
+  private draw(): void {
     const el = this.containerEl;
     const p = this.plugin;
     const s = p.settings;
@@ -274,7 +278,7 @@ export class KodingSettingTab extends PluginSettingTab {
           .onClick(async () => {
             [s.bookmarks[i - 1], s.bookmarks[i]] = [s.bookmarks[i], s.bookmarks[i - 1]];
             await p.saveSettings();
-            this.display();
+            this.draw();
           })
       );
       row.addExtraButton((x) =>
@@ -285,7 +289,7 @@ export class KodingSettingTab extends PluginSettingTab {
           .onClick(async () => {
             [s.bookmarks[i + 1], s.bookmarks[i]] = [s.bookmarks[i], s.bookmarks[i + 1]];
             await p.saveSettings();
-            this.display();
+            this.draw();
           })
       );
       row.addExtraButton((x) =>
@@ -295,7 +299,7 @@ export class KodingSettingTab extends PluginSettingTab {
           .onClick(async () => {
             s.bookmarks.splice(i, 1);
             await p.saveSettings();
-            this.display();
+            this.draw();
           })
       );
     });
@@ -303,7 +307,7 @@ export class KodingSettingTab extends PluginSettingTab {
       b.setButtonText("Add bookmark").onClick(async () => {
         s.bookmarks.push({ name: "", url: "https://", mode: "tab" });
         await p.saveSettings();
-        this.display();
+        this.draw();
       })
     );
     new Setting(el)

@@ -1,7 +1,7 @@
 {
   "id": "koding",
   "name": "Koding",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "minAppVersion": "1.7.2",
   "description": "A study desk built around one activity: making a short voice note for someone who will hear it.",
   "author": "gmleuning",
